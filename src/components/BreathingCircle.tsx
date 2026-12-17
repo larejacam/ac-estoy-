@@ -1,10 +1,23 @@
-import { useEffect, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Maximize2, Minimize2, RefreshCw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { HEARTBEAT_INTERVAL_MS } from '../config/constants';
+import type { BreathAmbienceKind, BreathRhythmId, UserPlan } from '../types/app';
+import {
+  BREATH_AMBIENCE_LABELS,
+  pickRandomBreathAmbience,
+  playHeartbeatLubDub,
+  setAmbienceVolume,
+  startBreathAmbience,
+  stopBreathAmbience,
+  unlockAudioContext,
+  updateBreathAmbiencePhase,
+} from '../utils/calmAudio';
 
 type RhythmMode = 'breathe' | 'heartbeat';
 type BreathPhase = 'inhale' | 'hold' | 'exhale' | 'rest';
 
 interface BreathingCircleProps {
+  userPlan?: UserPlan;
   fullScreen?: boolean;
   onToggleFullScreen?: () => void;
 }
@@ -12,7 +25,7 @@ interface BreathingCircleProps {
 const PHASE_COPY: Record<BreathPhase, { label: string; hint: string }> = {
   inhale: {
     label: 'Inhalá...',
-    hint: 'Suave por la nariz, sin llenar de más',
+    hint: 'Suave por la nariz, acompañando el círculo',
   },
   hold: {
     label: 'Sostené...',
@@ -24,39 +37,75 @@ const PHASE_COPY: Record<BreathPhase, { label: string; hint: string }> = {
   },
   rest: {
     label: 'Descansá...',
-    hint: 'Un segundo quieto antes de volver a empezar',
+    hint: 'Un instante quieto antes de volver a empezar',
   },
 };
 
-export function BreathingCircle({ fullScreen = false, onToggleFullScreen }: BreathingCircleProps) {
-  const [mode, setMode] = useState<RhythmMode>('breathe');
-  const [phase, setPhase] = useState<BreathPhase>('inhale');
+// Duraciones alineadas orgánicamente al pulso calmo de 65 lpm (~923ms por latido)
+const RHYTHM_TIMINGS: Record<
+  BreathRhythmId,
+  { inhale: number; hold: number; exhale: number; rest: number }
+> = {
+  calm: {
+    inhale: HEARTBEAT_INTERVAL_MS * 4, // ~3.7s
+    hold: HEARTBEAT_INTERVAL_MS * 2, // ~1.85s
+    exhale: HEARTBEAT_INTERVAL_MS * 6, // ~5.5s
+    rest: Math.round(HEARTBEAT_INTERVAL_MS * 1.5), // ~1.4s
+  },
+  long_sigh: {
+    inhale: HEARTBEAT_INTERVAL_MS * 4, // ~3.7s
+    hold: HEARTBEAT_INTERVAL_MS * 2, // ~1.85s
+    exhale: Math.round(HEARTBEAT_INTERVAL_MS * 7.5), // ~6.9s
+    rest: Math.round(HEARTBEAT_INTERVAL_MS * 1.5), // ~1.4s
+  },
+};
 
+export function BreathingCircle({
+  userPlan = 'free',
+  fullScreen = false,
+  onToggleFullScreen,
+}: BreathingCircleProps) {
+  const [mode, setMode] = useState<RhythmMode>('breathe');
+  const [rhythm, setRhythm] = useState<BreathRhythmId>('calm');
+  const [phase, setPhase] = useState<BreathPhase>('inhale');
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [ambienceKind, setAmbienceKind] = useState<BreathAmbienceKind>(() =>
+    pickRandomBreathAmbience()
+  );
+  const [volume, setVolume] = useState(0.55);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+
+  const activeRhythm: BreathRhythmId = userPlan === 'plus' ? rhythm : 'calm';
+
+  // Ciclo de respiración guiada sincronizado al pulso de 65 lpm (sin cronómetros numéricos)
   useEffect(() => {
     if (mode !== 'breathe') return;
 
+    const timing = RHYTHM_TIMINGS[activeRhythm];
     let timeoutId: number;
+
     const scheduleNext = (current: BreathPhase) => {
       if (current === 'inhale') {
         timeoutId = window.setTimeout(() => {
           setPhase('hold');
           scheduleNext('hold');
-        }, 4200);
+        }, timing.inhale);
       } else if (current === 'hold') {
         timeoutId = window.setTimeout(() => {
           setPhase('exhale');
           scheduleNext('exhale');
-        }, 2600);
+        }, timing.hold);
       } else if (current === 'exhale') {
         timeoutId = window.setTimeout(() => {
           setPhase('rest');
           scheduleNext('rest');
-        }, 5200);
+        }, timing.exhale);
       } else {
         timeoutId = window.setTimeout(() => {
           setPhase('inhale');
           scheduleNext('inhale');
-        }, 1400);
+        }, timing.rest);
       }
     };
 
@@ -66,7 +115,67 @@ export function BreathingCircle({ fullScreen = false, onToggleFullScreen }: Brea
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [mode]);
+  }, [mode, activeRhythm]);
+
+  // Sonido ambiental aleatorio (viento, lluvia o agua) sincronizado con cada fase
+  useEffect(() => {
+    if (mode === 'breathe' && soundEnabled) {
+      startBreathAmbience(ambienceKind, volumeRef.current);
+      updateBreathAmbiencePhase(phase);
+    } else {
+      stopBreathAmbience();
+    }
+  }, [mode, soundEnabled, ambienceKind, phase]);
+
+  useEffect(() => {
+    return () => {
+      stopBreathAmbience();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'breathe' && soundEnabled) {
+      setAmbienceVolume(volume);
+    }
+  }, [volume, mode, soundEnabled]);
+
+  // Latido fijo y tranquilo de 65 lpm (sin selector de velocidad)
+  useEffect(() => {
+    if (mode !== 'heartbeat' || !soundEnabled) return;
+
+    playHeartbeatLubDub(volumeRef.current);
+    const intervalId = window.setInterval(() => {
+      playHeartbeatLubDub(volumeRef.current);
+    }, HEARTBEAT_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [mode, soundEnabled]);
+
+  const handleToggleSound = () => {
+    unlockAudioContext();
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      if (next && mode === 'breathe') {
+        setAmbienceKind((current) => pickRandomBreathAmbience(current));
+      }
+      return next;
+    });
+  };
+
+  const handleSwitchMode = (nextMode: RhythmMode) => {
+    unlockAudioContext();
+    if (nextMode === 'breathe' && soundEnabled) {
+      setAmbienceKind((current) => pickRandomBreathAmbience(current));
+    }
+    setMode(nextMode);
+  };
+
+  const handleCycleAmbience = () => {
+    unlockAudioContext();
+    setAmbienceKind((current) => pickRandomBreathAmbience(current));
+  };
 
   const isExpanded = mode === 'breathe' && (phase === 'inhale' || phase === 'hold');
 
@@ -81,24 +190,31 @@ export function BreathingCircle({ fullScreen = false, onToggleFullScreen }: Brea
     mode === 'heartbeat'
       ? 'animate-heartbeat-soft'
       : isExpanded
-        ? 'scale-[1.28] opacity-35'
-        : 'scale-[0.9] opacity-15';
+        ? 'scale-[1.28] opacity-40'
+        : 'scale-[0.9] opacity-18';
 
-  const durationClass =
-    phase === 'inhale'
-      ? 'duration-[4000ms]'
-      : phase === 'hold'
-        ? 'duration-[1000ms]'
-        : phase === 'exhale'
-          ? 'duration-[5000ms]'
-          : 'duration-[1200ms]';
+  const durationStyle =
+    mode === 'heartbeat'
+      ? undefined
+      : {
+          transitionDuration:
+            phase === 'inhale'
+              ? '3600ms'
+              : phase === 'hold'
+                ? '1100ms'
+                : phase === 'exhale'
+                  ? activeRhythm === 'long_sigh'
+                    ? '6600ms'
+                    : '5300ms'
+                  : '1200ms',
+        };
 
   const activeText =
     mode === 'breathe'
       ? PHASE_COPY[phase]
       : {
-          label: 'Latido lento...',
-          hint: 'Acompañá este ritmo tranquilo con tu cuerpo',
+          label: 'Latido calmo...',
+          hint: 'Un ritmo tranquilo y constante para acompañar tu pecho',
         };
 
   return (
@@ -106,26 +222,26 @@ export function BreathingCircle({ fullScreen = false, onToggleFullScreen }: Brea
       aria-label="Guía de respiración y latido"
       className={
         fullScreen
-          ? 'flex flex-col items-center justify-between min-h-[calc(100dvh-2rem)] py-6 px-4'
-          : 'rounded-3xl bg-[#1E2630] border border-[#2A3441] p-5 sm:p-7 flex flex-col items-center justify-between gap-6'
+          ? 'pt-safe-header flex flex-col items-center justify-between min-h-dvh-safe pb-8 px-4'
+          : 'surface-card rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-between gap-6'
       }
     >
-      {/* Top controls: segmented rhythm selector + optional Solo respirar toggle */}
-      <div className="w-full flex items-center justify-between gap-3">
+      {/* Top controls */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Tipo de guía"
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#14191F] border border-[#2A3441]"
+          className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#11161D] border border-white/[0.08]"
         >
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'breathe'}
-            onClick={() => setMode('breathe')}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            onClick={() => handleSwitchMode('breathe')}
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'breathe'
-                ? 'bg-[#6B9E88] text-[#14191F]'
-                : 'text-[#9AA7B2] hover:text-[#E6ECEF]'
+                ? 'bg-[#4EA89E] text-[#11161D] shadow-sm'
+                : 'text-[#95A5B5] hover:text-[#ECF2F6]'
             }`}
           >
             Respiración
@@ -134,36 +250,65 @@ export function BreathingCircle({ fullScreen = false, onToggleFullScreen }: Brea
             type="button"
             role="tab"
             aria-selected={mode === 'heartbeat'}
-            onClick={() => setMode('heartbeat')}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            onClick={() => handleSwitchMode('heartbeat')}
+            className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'heartbeat'
-                ? 'bg-[#C89D66] text-[#14191F]'
-                : 'text-[#9AA7B2] hover:text-[#E6ECEF]'
+                ? 'bg-[#D4A36A] text-[#11161D] shadow-sm'
+                : 'text-[#95A5B5] hover:text-[#ECF2F6]'
             }`}
           >
             Latido suave
           </button>
         </div>
 
-        {onToggleFullScreen && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onToggleFullScreen}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#14191F] border border-[#2A3441] text-xs font-medium text-[#E6ECEF] hover:border-[#6B9E88]/60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={handleToggleSound}
+            aria-pressed={soundEnabled}
+            className={`min-h-[44px] px-3.5 py-2 rounded-2xl border text-xs font-medium transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+              soundEnabled
+                ? 'bg-[#4EA89E]/15 border-[#4EA89E]/50 text-[#ECF2F6]'
+                : 'bg-[#11161D] border-white/[0.08] text-[#95A5B5] hover:text-[#ECF2F6]'
+            }`}
           >
-            {fullScreen ? (
+            {soundEnabled ? (
               <>
-                <Minimize2 className="w-4 h-4 text-[#6B9E88]" aria-hidden="true" />
-                <span>Volver</span>
+                <Volume2 className="w-4 h-4 text-[#4EA89E]" aria-hidden="true" />
+                <span>
+                  {mode === 'breathe'
+                    ? BREATH_AMBIENCE_LABELS[ambienceKind]
+                    : 'Latido calmo'}
+                </span>
               </>
             ) : (
               <>
-                <Maximize2 className="w-4 h-4 text-[#6B9E88]" aria-hidden="true" />
-                <span>Solo respirar</span>
+                <VolumeX className="w-4 h-4" aria-hidden="true" />
+                <span>Activar sonido</span>
               </>
             )}
           </button>
-        )}
+
+          {onToggleFullScreen && (
+            <button
+              type="button"
+              onClick={onToggleFullScreen}
+              className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#11161D] border border-white/[0.08] text-xs font-medium text-[#ECF2F6] hover:border-[#4EA89E]/60 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {fullScreen ? (
+                <>
+                  <Minimize2 className="w-4 h-4 text-[#4EA89E]" aria-hidden="true" />
+                  <span>Volver</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-4 h-4 text-[#4EA89E]" aria-hidden="true" />
+                  <span>Pantalla grande</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Central Breathing / Heartbeat Circle */}
@@ -172,37 +317,37 @@ export function BreathingCircle({ fullScreen = false, onToggleFullScreen }: Brea
           fullScreen ? 'my-auto w-72 h-72 sm:w-84 sm:h-84' : 'my-2 w-56 h-56 sm:w-64 sm:h-64'
         }`}
       >
-        {/* Outer soft ambient halo */}
         <div
           aria-hidden="true"
-          className={`absolute inset-3 rounded-full transition-transform ease-in-out will-change-transform ${durationClass} ${haloScaleClass} ${
-            mode === 'heartbeat' ? 'bg-[#C89D66]/20' : 'bg-[#6B9E88]/20'
+          style={durationStyle}
+          className={`absolute inset-2 rounded-full blur-xl transition-transform ease-in-out will-change-transform ${haloScaleClass} ${
+            mode === 'heartbeat' ? 'bg-[#D4A36A]/22' : 'bg-[#4EA89E]/22'
           }`}
         />
 
-        {/* Middle breathing ring */}
         <div
           aria-hidden="true"
-          className={`absolute inset-7 rounded-full border transition-transform ease-in-out will-change-transform ${durationClass} ${circleScaleClass} ${
+          style={durationStyle}
+          className={`absolute inset-7 rounded-full border transition-transform ease-in-out will-change-transform ${circleScaleClass} ${
             mode === 'heartbeat'
-              ? 'border-[#C89D66]/45 bg-[#C89D66]/10'
-              : 'border-[#6B9E88]/45 bg-[#6B9E88]/12'
+              ? 'border-[#D4A36A]/45 bg-[#D4A36A]/10'
+              : 'border-[#7C8CE0]/40 bg-[#4EA89E]/12'
           }`}
         />
 
-        {/* Core organic circle */}
         <div
-          className={`relative flex flex-col items-center justify-center text-center rounded-full border transition-transform ease-in-out will-change-transform px-6 ${durationClass} ${circleScaleClass} ${
+          style={durationStyle}
+          className={`relative flex flex-col items-center justify-center text-center rounded-full border shadow-[0_18px_45px_-12px_rgba(0,0,0,0.75)] transition-transform ease-in-out will-change-transform px-6 ${circleScaleClass} ${
             fullScreen ? 'w-52 h-52 sm:w-60 sm:h-60' : 'w-40 h-40 sm:w-44 sm:h-44'
           } ${
             mode === 'heartbeat'
-              ? 'bg-[#14191F]/90 border-[#C89D66]/60'
-              : 'bg-[#14191F]/90 border-[#6B9E88]/60'
+              ? 'bg-gradient-to-b from-[#1F2A38] to-[#11161D] border-[#D4A36A]/65'
+              : 'bg-gradient-to-b from-[#1F2A38] to-[#11161D] border-[#4EA89E]/65'
           }`}
         >
           <span
             aria-live="polite"
-            className={`font-display font-semibold tracking-tight text-[#E6ECEF] ${
+            className={`font-display font-semibold tracking-tight text-[#ECF2F6] ${
               fullScreen ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
             }`}
           >
@@ -211,10 +356,92 @@ export function BreathingCircle({ fullScreen = false, onToggleFullScreen }: Brea
         </div>
       </div>
 
-      {/* Gentle non-numeric guidance line */}
-      <p className="text-center text-sm text-[#9AA7B2] max-w-xs leading-relaxed">
-        {activeText.hint}
-      </p>
+      {/* Bottom guidance + random ambience / Plus controls */}
+      <div className="w-full flex flex-col items-center gap-3">
+        <p className="text-center text-sm text-[#95A5B5] max-w-xs leading-relaxed">
+          {activeText.hint}
+        </p>
+
+        {soundEnabled && (
+          <div className="w-full flex flex-col items-center gap-2.5 pt-1">
+            <div className="flex items-center gap-3 w-full max-w-[240px]">
+              <span className="text-xs text-[#95A5B5] whitespace-nowrap">Volumen</span>
+              <input
+                type="range"
+                min={0.15}
+                max={1}
+                step={0.05}
+                value={volume}
+                onChange={(e) => setVolume(Number(e.target.value))}
+                aria-label="Volumen del sonido ambiental"
+                className="w-full accent-[#4EA89E] cursor-pointer h-1.5"
+              />
+            </div>
+
+            {mode === 'breathe' && (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {userPlan === 'plus' ? (
+                  (['wind', 'rain', 'water'] as const).map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => {
+                        unlockAudioContext();
+                        setAmbienceKind(kind);
+                      }}
+                      className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                        ambienceKind === kind
+                          ? 'bg-[#D4A36A] text-[#11161D]'
+                          : 'bg-[#11161D] border border-white/[0.08] text-[#95A5B5] hover:text-[#ECF2F6]'
+                      }`}
+                    >
+                      {BREATH_AMBIENCE_LABELS[kind].split(' ')[0]}
+                    </button>
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCycleAmbience}
+                    className="min-h-[34px] px-3 py-1 rounded-xl bg-[#11161D] border border-white/[0.08] text-xs text-[#95A5B5] hover:text-[#ECF2F6] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#4EA89E]" aria-hidden="true" />
+                    <span>Otro sonido natural</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {mode === 'breathe' && userPlan === 'plus' && (
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#11161D] border border-[#D4A36A]/30">
+            <button
+              type="button"
+              onClick={() => setRhythm('calm')}
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                rhythm === 'calm' ? 'bg-[#1F2A38] text-[#ECF2F6]' : 'text-[#95A5B5]'
+              }`}
+            >
+              Ritmo calmo
+            </button>
+            <button
+              type="button"
+              onClick={() => setRhythm('long_sigh')}
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                rhythm === 'long_sigh' ? 'bg-[#D4A36A] text-[#11161D]' : 'text-[#95A5B5]'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span>Suspiro largo</span>
+            </button>
+          </div>
+        )}
+        {fullScreen && (
+          <p className="text-center text-xs text-[#95A5B5]/85 pt-2">
+            Cuando quieras volver, ya hiciste algo bueno por vos.
+          </p>
+        )}
+      </div>
     </section>
   );
 }

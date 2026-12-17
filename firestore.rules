@@ -34,7 +34,7 @@ service cloud.firestore {
     // Correo administrador configurado para "Acá estoy" (requiere email verificado)
     function isAdmin() {
       return isVerified() && (
-        request.auth.token.email == 'lareja@gmail.com' ||
+        request.auth.token.email == 'larejacam@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -44,9 +44,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['uid', 'email', 'displayName', 'plan', 'status', 'createdAt', 'updatedAt'])
         && data.uid is string
         && data.uid == userId
-        && data.uid.size() >= 1
-        && data.uid.size() <= 128
-        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidId(data.uid)
         && data.email is string
         && data.email.size() >= 3
         && data.email.size() <= 160
@@ -59,13 +57,109 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHealthLog(data, userId, logId) {
+      return data.keys().hasAll(['id', 'uid', 'kind', 'context', 'recordedAt', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'kind', 'systolic', 'diastolic', 'pulse', 'glucose', 'context', 'note', 'recordedAt', 'createdAt'])
+        && data.id is string
+        && data.id == logId
+        && isValidId(data.id)
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.kind in ['bp', 'glucose']
+        && data.context is string
+        && data.context.size() >= 1
+        && data.context.size() <= 80
+        && data.recordedAt is string
+        && data.recordedAt.size() >= 10
+        && data.recordedAt.size() <= 40
+        && data.createdAt is timestamp
+        && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+        && (
+          (data.kind == 'bp'
+            && data.systolic is number && data.systolic >= 40 && data.systolic <= 300
+            && data.diastolic is number && data.diastolic >= 25 && data.diastolic <= 200
+            && (!('pulse' in data) || (data.pulse is number && data.pulse >= 30 && data.pulse <= 240))
+            && !('glucose' in data))
+          ||
+          (data.kind == 'glucose'
+            && data.glucose is number && data.glucose >= 20 && data.glucose <= 800
+            && !('systolic' in data)
+            && !('diastolic' in data)
+            && !('pulse' in data))
+        );
+    }
+
+    function isValidMedicationSchedule(data, userId, medId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'times', 'activeDays', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'times', 'activeDays', 'note', 'enabled', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.id == medId
+        && isValidId(data.id)
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.times is list
+        && data.times.size() >= 1
+        && data.times.size() <= 8
+        && data.times[0] is string
+        && data.times[0].size() == 5
+        && data.activeDays is list
+        && data.activeDays.size() >= 1
+        && data.activeDays.size() <= 7
+        && data.activeDays[0] is int
+        && data.enabled is bool
+        && (!('note' in data) || (data.note is string && data.note.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicationLog(data, userId, logId) {
+      return data.keys().hasAll(['id', 'uid', 'medId', 'medName', 'dateKey', 'time', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'medId', 'medName', 'dateKey', 'time', 'status', 'updatedAt'])
+        && data.id is string
+        && data.id == logId
+        && isValidId(data.id)
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.medId is string
+        && isValidId(data.medId)
+        && data.medName is string
+        && data.medName.size() >= 1
+        && data.medName.size() <= 80
+        && data.dateKey is string
+        && data.dateKey.size() == 10
+        && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.time is string
+        && data.time.size() == 5
+        && data.time.matches('^\\d{2}:\\d{2}$')
+        && data.status in ['taken', 'missed', 'pending']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalmNote(data, userId, noteId) {
+      return data.keys().hasAll(['id', 'uid', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'text', 'createdAt'])
+        && data.id is string
+        && data.id == noteId
+        && isValidId(data.id)
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
     match /users/{userId} {
-      // Solo el propio usuario o el administrador pueden leer un perfil (aislamiento de PII)
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      // Solo el administrador puede listar todos los usuarios
       allow list: if isAdmin();
 
-      // Al registrarse con Google, el usuario crea su propio documento con plan 'free' y status 'active'
       allow create: if isVerified()
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
@@ -75,7 +169,6 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && ((incoming().plan == 'free' && incoming().status == 'active') || isAdmin());
 
-      // El usuario solo actualiza su nombre/email sincronizado; solo el admin cambia plan o status
       allow update: if isVerified()
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
@@ -93,8 +186,118 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'status', 'displayName', 'updatedAt']))
         );
 
-      // Solo el administrador puede eliminar usuarios
       allow delete: if isValidId(userId) && isAdmin();
+
+      // Registros diarios privados de presión arterial y glucosa
+      match /healthLogs/{logId} {
+        allow get: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.uid == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidHealthLog(incoming(), userId, logId)
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow delete: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId);
+      }
+
+      // Esquemas de medicación configurados por el dueño
+      match /medications/{medId} {
+        allow get: if isValidId(userId)
+          && isValidId(medId)
+          && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.uid == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(medId)
+          && isOwner(userId)
+          && isValidMedicationSchedule(incoming(), userId, medId)
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(medId)
+          && isOwner(userId)
+          && isValidMedicationSchedule(incoming(), userId, medId)
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'times', 'activeDays', 'note', 'enabled', 'updatedAt']);
+
+        allow delete: if isValidId(userId)
+          && isValidId(medId)
+          && isOwner(userId);
+      }
+
+      // Registro diario de tomas en el calendario
+      match /medLogs/{logId} {
+        allow get: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.uid == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidMedicationLog(incoming(), userId, logId)
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidMedicationLog(incoming(), userId, logId)
+          && incoming().uid == existing().uid
+          && incoming().id == existing().id
+          && incoming().medId == existing().medId
+          && incoming().dateKey == existing().dateKey
+          && incoming().time == existing().time
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'medName', 'updatedAt']);
+
+        allow delete: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId);
+      }
+
+      // Notas de calma propias del usuario
+      match /calmNotes/{noteId} {
+        allow get: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.uid == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidCalmNote(incoming(), userId, noteId)
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow delete: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId);
+      }
     }
   }
 }

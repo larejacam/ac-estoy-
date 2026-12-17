@@ -31,10 +31,13 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Install Capacitor and initialize Android project
+      - name: Install Capacitor 7 and initialize Android project (Android 7+ / API 24+)
         run: |
-          npm install --no-save --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0 @capacitor/local-notifications@^7.0.0
           npx cap add android
+          if [ -f android/variables.gradle ]; then
+            sed -i -E 's/minSdkVersion\s*=\s*[0-9]+/minSdkVersion = 24/' android/variables.gradle
+          fi
           npx cap sync android
 
       - name: Accept Android SDK licenses
@@ -52,6 +55,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: aca-estoy-v0.0.1-debug-apk
+          name: aca-estoy-v0.0.5-android7-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

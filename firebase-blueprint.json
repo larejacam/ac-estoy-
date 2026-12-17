@@ -47,6 +47,200 @@
         }
       },
       "required": ["uid", "email", "displayName", "plan", "status", "createdAt", "updatedAt"]
+    },
+    "HealthLog": {
+      "title": "HealthLog",
+      "description": "Registro diario de presión arterial o glucosa del usuario.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único del registro",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "UID del propietario del registro",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["bp", "glucose"],
+          "description": "Tipo de registro: presión arterial (bp) o glucosa (glucose)"
+        },
+        "systolic": {
+          "type": "number",
+          "description": "Presión sistólica en mmHg (cuando kind == bp)"
+        },
+        "diastolic": {
+          "type": "number",
+          "description": "Presión diastólica en mmHg (cuando kind == bp)"
+        },
+        "pulse": {
+          "type": "number",
+          "description": "Pulso opcional en lpm (cuando kind == bp)"
+        },
+        "glucose": {
+          "type": "number",
+          "description": "Valor de glucosa en mg/dL (cuando kind == glucose)"
+        },
+        "context": {
+          "type": "string",
+          "description": "Momento del día o situación",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "description": "Nota breve opcional",
+          "maxLength": 200
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha y hora ISO del registro"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor"
+        }
+      },
+      "required": ["id", "uid", "kind", "context", "recordedAt", "createdAt"]
+    },
+    "MedicationSchedule": {
+      "title": "MedicationSchedule",
+      "description": "Esquema base de medicación configurado por el usuario.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre o etiqueta de la pastilla",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "times": {
+          "type": "array",
+          "description": "Horarios HH:MM programados (hasta 8 por día)"
+        },
+        "activeDays": {
+          "type": "array",
+          "description": "Días de la semana activos (0=Dom..6=Sáb)"
+        },
+        "note": {
+          "type": "string",
+          "description": "Nota breve como 'con comida'",
+          "maxLength": 120
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "uid", "name", "times", "activeDays", "enabled", "createdAt", "updatedAt"]
+    },
+    "MedicationLog": {
+      "title": "MedicationLog",
+      "description": "Registro de toma diaria de una medicación (ya la tomé / no la tomé / pendiente).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["taken", "missed", "pending"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "uid", "medId", "medName", "dateKey", "time", "status", "updatedAt"]
+    },
+    "CalmNote": {
+      "title": "CalmNote",
+      "description": "Frase corta personal escrita por el usuario para momentos de ansiedad.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "uid", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -55,6 +249,30 @@
         "$ref": "#/entities/UserProfile"
       },
       "description": "Perfiles de usuarios, plan Plus y estado de cuenta."
+    },
+    "/users/{userId}/healthLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/HealthLog"
+      },
+      "description": "Registros diarios privados de presión arterial y glucosa."
+    },
+    "/users/{userId}/medications/{medId}": {
+      "schema": {
+        "$ref": "#/entities/MedicationSchedule"
+      },
+      "description": "Esquemas de medicación configurados por el usuario."
+    },
+    "/users/{userId}/medLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/MedicationLog"
+      },
+      "description": "Estado de tomas diarias de medicación en el calendario."
+    },
+    "/users/{userId}/calmNotes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/CalmNote"
+      },
+      "description": "Notas de calma propias guardadas por el usuario."
     }
   }
 }

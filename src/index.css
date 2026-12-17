@@ -10,8 +10,8 @@
 
   html,
   body {
-    background-color: #14191F;
-    color: #E6ECEF;
+    background-color: #11161D;
+    color: #ECF2F6;
     font-family: var(--font-body);
     letter-spacing: 0.01em;
     -webkit-tap-highlight-color: transparent;
@@ -25,37 +25,85 @@
   }
 }
 
+/* Deep night calm atmospheric backdrop */
+.bg-calm-canvas {
+  background-color: #11161D;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(78, 168, 158, 0.09), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 88% 12%, rgba(124, 140, 224, 0.08), transparent 55%);
+}
+
+/* Layered serene surface */
+.surface-card {
+  background: linear-gradient(180deg, rgba(31, 42, 56, 0.94) 0%, rgba(25, 34, 45, 0.98) 100%);
+  border: 1px solid rgba(148, 175, 196, 0.14);
+  box-shadow:
+    0 16px 38px -18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.surface-inset {
+  background-color: #11161D;
+  border: 1px solid rgba(148, 175, 196, 0.12);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+/* Full height safe fallback for Android 7 WebViews before dvh support */
+.min-h-dvh-safe {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Safe area top padding for Android status bar / notch */
+.pt-safe-header {
+  padding-top: 2.5rem;
+  padding-top: max(2.5rem, calc(env(safe-area-inset-top) + 1.25rem));
+}
+
+@media (min-width: 768px) {
+  .pt-safe-header {
+    padding-top: 0.75rem;
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+}
+
+/* Safe area helper for Capacitor Android / mobile bottom bar */
+.pb-safe {
+  padding-bottom: 0.6rem;
+  padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+}
+
 /* Compositor-only gentle animations */
 @keyframes heartbeat-soft {
   0%, 100% {
     transform: scale(1);
-    opacity: 0.88;
+    opacity: 0.9;
   }
   12% {
-    transform: scale(1.09);
+    transform: scale(1.075);
     opacity: 1;
   }
   24% {
-    transform: scale(1.02);
-    opacity: 0.92;
+    transform: scale(1.015);
+    opacity: 0.94;
   }
-  36% {
-    transform: scale(1.13);
+  38% {
+    transform: scale(1.105);
     opacity: 1;
   }
-  65% {
-    transform: scale(0.98);
-    opacity: 0.85;
+  74% {
+    transform: scale(0.99);
+    opacity: 0.89;
   }
 }
 
 @keyframes ripple-fade {
   0% {
     transform: scale(0.25);
-    opacity: 0.72;
+    opacity: 0.78;
   }
   100% {
-    transform: scale(2.4);
+    transform: scale(2.5);
     opacity: 0;
   }
 }
@@ -65,12 +113,12 @@
     transform: translateY(0px) scale(1);
   }
   50% {
-    transform: translateY(-6px) scale(1.02);
+    transform: translateY(-7px) scale(1.02);
   }
 }
 
 .animate-heartbeat-soft {
-  animation: heartbeat-soft 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: heartbeat-soft 923ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .animate-ripple-fade {
@@ -88,9 +136,4 @@
     animation: none !important;
     transition: opacity 200ms ease !important;
   }
-}
-
-/* Safe area helper for Capacitor Android / mobile bottom bar */
-.pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

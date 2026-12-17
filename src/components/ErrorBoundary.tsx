@@ -33,23 +33,23 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#14191F] text-[#E6ECEF] flex items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-3xl bg-[#1E2630] border border-[#2A3441] p-6 space-y-4">
-            <h2 className="font-display text-xl font-semibold text-[#E6ECEF]">
+        <div className="min-h-screen bg-[#11161D] text-[#ECF2F6] flex items-center justify-center p-6">
+          <div className="w-full max-w-md surface-card rounded-3xl p-6 space-y-4">
+            <h2 className="font-display text-xl font-semibold text-[#ECF2F6]">
               Tomemos una pausa breve
             </h2>
-            <p className="text-sm text-[#9AA7B2] leading-relaxed">
+            <p className="text-sm text-[#95A5B5] leading-relaxed">
               Algo se trabó recién en la pantalla. Podés volver a cargar la vista sin perder tu ritmo.
             </p>
             {this.state.message && (
-              <p className="text-xs text-[#9AA7B2]/80 bg-[#14191F] rounded-xl p-3 border border-[#2A3441] break-words">
+              <p className="text-xs text-[#95A5B5]/85 surface-inset rounded-xl p-3 break-words">
                 {this.state.message}
               </p>
             )}
             <button
               type="button"
               onClick={this.handleReset}
-              className="w-full min-h-[44px] px-5 py-3 rounded-xl bg-[#6B9E88] text-[#14191F] font-medium text-sm hover:bg-[#78AD96] transition-colors cursor-pointer"
+              className="w-full min-h-[44px] px-5 py-3 rounded-xl bg-gradient-to-r from-[#4EA89E] to-[#3E948A] text-[#11161D] font-semibold text-sm hover:brightness-105 transition-all cursor-pointer"
             >
               Volver a intentar
             </button>

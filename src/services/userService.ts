@@ -31,7 +31,7 @@ import {
   hasValidFirebaseConfig,
   OperationType,
 } from '../config/firebase';
-import type { AppUser, UserPlan, UserStatus } from '../types/app';
+import type { AppUser, AuthErrorDetail, UserPlan, UserStatus } from '../types/app';
 
 const DEFAULT_DEMO_USERS: AppUser[] = [
   {
@@ -167,7 +167,22 @@ function sanitizeEmail(email?: string | null): string {
   return (email || '').trim().slice(0, 160);
 }
 
-export async function syncFirebaseUserToFirestore(fbUser: FirebaseUser): Promise<AppUser> {
+const inFlightUserSync = new Map<string, Promise<AppUser>>();
+
+export function syncFirebaseUserToFirestore(fbUser: FirebaseUser): Promise<AppUser> {
+  const existingPromise = inFlightUserSync.get(fbUser.uid);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const promise = performUserSync(fbUser).finally(() => {
+    inFlightUserSync.delete(fbUser.uid);
+  });
+  inFlightUserSync.set(fbUser.uid, promise);
+  return promise;
+}
+
+async function performUserSync(fbUser: FirebaseUser): Promise<AppUser> {
   if (!db) {
     throw new Error('Firestore no está inicializado.');
   }
@@ -239,12 +254,58 @@ export async function syncFirebaseUserToFirestore(fbUser: FirebaseUser): Promise
   };
 }
 
+export function parseFirebaseAuthError(error: unknown): AuthErrorDetail {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : undefined;
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
+    return {
+      code: 'auth/unauthorized-domain',
+      hostname,
+      message: `Este dominio (${hostname || 'actual'}) todavía no está autorizado en Firebase Auth.`,
+    };
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return {
+      code,
+      hostname,
+      message: 'El navegador bloqueó la ventana de Google. Permití popups o probá el Modo Demo Local.',
+    };
+  }
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return {
+      code,
+      hostname,
+      message: 'Se cerró el inicio de sesión antes de terminar. Podés reintentar cuando quieras.',
+    };
+  }
+
+  return {
+    code,
+    hostname,
+    message: rawMessage || 'No pudimos conectar con Google en este momento.',
+  };
+}
+
 export async function signInWithGoogleAccount(): Promise<AppUser> {
   if (!auth) {
-    throw new Error('Firebase Auth no está disponible. Podés usar el Modo Demo Local.');
+    throw {
+      code: 'auth/not-configured',
+      message: 'Firebase Auth no está disponible. Podés usar el Modo Demo Local.',
+    } satisfies AuthErrorDetail;
   }
-  const result = await signInWithPopup(auth, googleProvider);
-  return syncFirebaseUserToFirestore(result.user);
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return syncFirebaseUserToFirestore(result.user);
+  } catch (error) {
+    throw parseFirebaseAuthError(error);
+  }
 }
 
 export async function signOutAccount(): Promise<void> {

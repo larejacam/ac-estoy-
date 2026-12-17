@@ -1,7 +1,12 @@
-import { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Lock, Sparkles } from 'lucide-react';
-import { CALM_CARDS } from '../data/calmCards';
-import type { UserPlan } from '../types/app';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Lock, Shuffle, Sparkles } from 'lucide-react';
+import {
+  CALM_CARDS,
+  CALM_DECKS,
+  fetchOptionalRemoteCalmCards,
+  shuffleCalmCards,
+} from '../data/calmCards';
+import type { CalmCard, CalmDeckId, UserPlan } from '../types/app';
 
 interface CalmCardDeckProps {
   userPlan: UserPlan;
@@ -9,18 +14,49 @@ interface CalmCardDeckProps {
 }
 
 export function CalmCardDeck({ userPlan, onOpenAccount }: CalmCardDeckProps) {
-  const [deckTier, setDeckTier] = useState<'free' | 'plus'>('free');
+  const [selectedDeck, setSelectedDeck] = useState<CalmDeckId>('esencial');
+  const [extraCards, setExtraCards] = useState<CalmCard[]>([]);
+  const [shuffleSeed, setShuffleSeed] = useState(0);
   const [index, setIndex] = useState(0);
   const [dragOffset, setDragOffset] = useState(0);
   const startXRef = useRef<number | null>(null);
 
-  const visibleCards = CALM_CARDS.filter((c) => c.tier === deckTier);
-  const isPlusLocked = deckTier === 'plus' && userPlan !== 'plus';
+  useEffect(() => {
+    let active = true;
+    void fetchOptionalRemoteCalmCards().then((remote) => {
+      if (active && remote.length > 0) {
+        setExtraCards(remote);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const currentDeckMeta =
+    CALM_DECKS.find((d) => d.id === selectedDeck) ?? CALM_DECKS[0];
+
+  const visibleCards = useMemo(() => {
+    const merged = [...CALM_CARDS, ...extraCards].filter((c) => {
+      const cardDeck: CalmDeckId =
+        c.deck ?? (c.tier === 'plus' ? 'anclaje' : 'esencial');
+      return cardDeck === selectedDeck;
+    });
+    return shuffleSeed === 0 ? merged : shuffleCalmCards(merged);
+  }, [selectedDeck, extraCards, shuffleSeed]);
+
+  const isPlusLocked = currentDeckMeta.tier === 'plus' && userPlan !== 'plus';
   const safeIndex = Math.min(index, Math.max(visibleCards.length - 1, 0));
   const currentCard = visibleCards[safeIndex];
 
-  const handleSelectDeck = (tier: 'free' | 'plus') => {
-    setDeckTier(tier);
+  const handleSelectDeck = (deckId: CalmDeckId) => {
+    setSelectedDeck(deckId);
+    setIndex(0);
+    setDragOffset(0);
+  };
+
+  const handleShuffle = () => {
+    setShuffleSeed((s) => s + 1);
     setIndex(0);
     setDragOffset(0);
   };
@@ -58,73 +94,85 @@ export function CalmCardDeck({ userPlan, onOpenAccount }: CalmCardDeckProps) {
   return (
     <section
       aria-label="Tarjetas para bajar la ansiedad"
-      className="rounded-3xl bg-[#1E2630] border border-[#2A3441] p-5 sm:p-7 flex flex-col justify-between gap-5"
+      className="surface-card rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-5"
     >
       {/* Header & Deck Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-lg font-semibold text-[#E6ECEF] text-balance">
-            Tarjetas para este momento
-          </h2>
-          <p className="text-xs text-[#9AA7B2] mt-0.5">
-            Deslizá o tocá las flechas a tu ritmo
-          </p>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#ECF2F6] text-balance">
+              Tarjetas para este momento
+            </h2>
+            <p className="text-xs sm:text-sm text-[#95A5B5] mt-0.5">
+              Deslizá con el dedo o tocá las flechas de abajo para leer otra
+            </p>
+          </div>
+
+          {!isPlusLocked && (
+            <button
+              type="button"
+              onClick={handleShuffle}
+              aria-label="Mezclar tarjetas"
+              title="Mezclar orden"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#11161D] border border-white/[0.08] text-xs font-medium text-[#95A5B5] hover:text-[#ECF2F6] hover:border-[#4EA89E]/50 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-[#4EA89E]" aria-hidden="true" />
+              <span>Mezclar</span>
+            </button>
+          )}
         </div>
 
+        {/* Thematic Decks: Esencial + 3 Plus Decks */}
         <div
           role="tablist"
-          aria-label="Mazos de tarjetas"
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#14191F] border border-[#2A3441]"
+          aria-label="Mazos temáticos"
+          className="flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-[#11161D] border border-white/[0.08]"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={deckTier === 'free'}
-            onClick={() => handleSelectDeck('free')}
-            className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              deckTier === 'free'
-                ? 'bg-[#6B9E88] text-[#14191F]'
-                : 'text-[#9AA7B2] hover:text-[#E6ECEF]'
-            }`}
-          >
-            Esencial
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={deckTier === 'plus'}
-            onClick={() => handleSelectDeck('plus')}
-            className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-              deckTier === 'plus'
-                ? 'bg-[#C89D66] text-[#14191F]'
-                : 'text-[#9AA7B2] hover:text-[#E6ECEF]'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Mazo Plus</span>
-          </button>
+          {CALM_DECKS.map((deck) => {
+            const isSelected = selectedDeck === deck.id;
+            const isPlusDeck = deck.tier === 'plus';
+            return (
+              <button
+                key={deck.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => handleSelectDeck(deck.id)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isSelected
+                    ? isPlusDeck
+                      ? 'bg-[#D4A36A] text-[#11161D]'
+                      : 'bg-[#4EA89E] text-[#11161D]'
+                    : 'text-[#95A5B5] hover:text-[#ECF2F6]'
+                }`}
+              >
+                {isPlusDeck && <Sparkles className="w-3 h-3" aria-hidden="true" />}
+                <span>{deck.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Swipeable Card Area */}
       {isPlusLocked ? (
-        <div className="rounded-2xl bg-[#14191F] border border-[#2A3441] p-6 flex flex-col items-start justify-between gap-4 min-h-[230px]">
-          <div className="flex items-center gap-2 text-xs text-[#C89D66] font-medium">
+        <div className="surface-inset rounded-2xl p-6 flex flex-col items-start justify-between gap-4 min-h-[240px]">
+          <div className="flex items-center gap-2 text-xs text-[#D4A36A] font-medium">
             <Lock className="w-4 h-4" aria-hidden="true" />
-            <span>Contenido del Plan Plus</span>
+            <span>Mazo temático · Plan Plus</span>
           </div>
           <div className="space-y-2">
-            <h3 className="font-display text-lg font-semibold text-[#E6ECEF]">
-              Mazo Calma Profunda (6 tarjetas extra)
+            <h3 className="font-display text-lg font-semibold text-[#ECF2F6]">
+              Mazo {currentDeckMeta.label} ({visibleCards.length} tarjetas)
             </h3>
-            <p className="text-sm text-[#9AA7B2] leading-relaxed">
-              Incluye guías breves para despertares de madrugada, tensión muscular, anclaje sensorial y recuperación después de un susto.
+            <p className="text-sm text-[#95A5B5] leading-relaxed">
+              {currentDeckMeta.description}
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenAccount}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C89D66] text-[#14191F] font-medium text-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#D4A36A] to-[#C28D52] text-[#11161D] font-semibold text-xs hover:brightness-105 transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             Ver Plan Plus en Cuenta
           </button>
@@ -139,11 +187,17 @@ export function CalmCardDeck({ userPlan, onOpenAccount }: CalmCardDeckProps) {
             transform: `translateX(${dragOffset}px)`,
             transition: dragOffset === 0 ? 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
           }}
-          className="rounded-2xl bg-[#14191F] border border-[#2A3441] p-5 sm:p-6 min-h-[230px] flex flex-col justify-between gap-5 touch-pan-y select-none cursor-grab active:cursor-grabbing"
+          className="surface-inset rounded-2xl p-5 sm:p-6 min-h-[240px] flex flex-col justify-between gap-5 touch-pan-y select-none cursor-grab active:cursor-grabbing"
         >
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2 text-xs text-[#9AA7B2]">
-              <span className={deckTier === 'plus' ? 'text-[#C89D66]' : 'text-[#6B9E88]'}>
+            <div className="flex items-center justify-between gap-2 text-xs text-[#95A5B5]">
+              <span
+                className={
+                  currentDeckMeta.tier === 'plus'
+                    ? 'text-[#D4A36A] font-medium'
+                    : 'text-[#4EA89E] font-medium'
+                }
+              >
                 {currentCard?.category}
               </span>
               <span className="tabular-nums">
@@ -151,17 +205,17 @@ export function CalmCardDeck({ userPlan, onOpenAccount }: CalmCardDeckProps) {
               </span>
             </div>
 
-            <h3 className="font-display text-lg sm:text-xl font-semibold text-[#E6ECEF] leading-snug text-balance">
+            <h3 className="font-display text-lg sm:text-xl font-semibold text-[#ECF2F6] leading-snug text-balance">
               {currentCard?.title}
             </h3>
 
-            <p className="text-sm sm:text-[15px] text-[#9AA7B2] leading-relaxed">
+            <p className="text-sm sm:text-[15px] text-[#95A5B5] leading-relaxed">
               {currentCard?.body}
             </p>
           </div>
 
-          <div className="pt-3 border-t border-[#2A3441] text-xs sm:text-sm text-[#E6ECEF]/90 leading-relaxed">
-            <span className="text-[#C89D66] font-medium">Para probar ahora: </span>
+          <div className="pt-3 border-t border-white/[0.08] text-xs sm:text-sm text-[#ECF2F6]/90 leading-relaxed">
+            <span className="text-[#D4A36A] font-medium">Para probar ahora: </span>
             {currentCard?.anchorTip}
           </div>
         </div>
@@ -174,23 +228,23 @@ export function CalmCardDeck({ userPlan, onOpenAccount }: CalmCardDeckProps) {
             type="button"
             onClick={goPrev}
             aria-label="Tarjeta anterior"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#14191F] border border-[#2A3441] text-[#E6ECEF] hover:border-[#6B9E88]/60 transition-colors flex items-center justify-center cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#11161D] border border-white/[0.08] text-[#ECF2F6] hover:border-[#4EA89E]/60 transition-colors flex items-center justify-center cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           </button>
 
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {visibleCards.map((card, idx) => (
+          <div className="flex items-center gap-1 flex-wrap justify-center max-w-[190px]" aria-hidden="true">
+            {visibleCards.slice(0, 12).map((card, idx) => (
               <button
                 key={card.id}
                 type="button"
                 onClick={() => setIndex(idx)}
                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  idx === safeIndex
-                    ? deckTier === 'plus'
-                      ? 'w-6 bg-[#C89D66]'
-                      : 'w-6 bg-[#6B9E88]'
-                    : 'w-1.5 bg-[#2A3441] hover:bg-[#9AA7B2]/60'
+                  idx === safeIndex % 12
+                    ? currentDeckMeta.tier === 'plus'
+                      ? 'w-5 bg-[#D4A36A]'
+                      : 'w-5 bg-[#4EA89E]'
+                    : 'w-1.5 bg-white/15 hover:bg-white/30'
                 }`}
                 aria-label={`Ir a tarjeta ${idx + 1}`}
               />
@@ -201,7 +255,7 @@ export function CalmCardDeck({ userPlan, onOpenAccount }: CalmCardDeckProps) {
             type="button"
             onClick={goNext}
             aria-label="Tarjeta siguiente"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#14191F] border border-[#2A3441] text-[#E6ECEF] hover:border-[#6B9E88]/60 transition-colors flex items-center justify-center cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#11161D] border border-white/[0.08] text-[#ECF2F6] hover:border-[#4EA89E]/60 transition-colors flex items-center justify-center cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -209,8 +263,8 @@ export function CalmCardDeck({ userPlan, onOpenAccount }: CalmCardDeckProps) {
       )}
 
       {/* Discreet Medical Disclaimer */}
-      <p className="text-xs text-[#9AA7B2]/85 leading-relaxed pt-1 border-t border-[#2A3441]/70">
-        Esta app acompaña para bajar un cambio en momentos de estrés. No reemplaza la atención médica ni el control habitual con tensiómetro.
+      <p className="text-xs text-[#95A5B5]/85 leading-relaxed pt-2 border-t border-white/[0.07]">
+        Esta aplicación te acompaña para tranquilizarte en momentos difíciles. No reemplaza la consulta con tu médico ni el control con tensiómetro.
       </p>
     </section>
   );

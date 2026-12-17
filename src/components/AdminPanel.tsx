@@ -126,17 +126,17 @@ export function AdminPanel({
 
   if (!isAuthorized) {
     return (
-      <div className="max-w-xl mx-auto rounded-3xl bg-[#1E2630] border border-[#2A3441] p-6 space-y-4">
-        <h1 className="font-display text-xl font-semibold text-[#E6ECEF]">
+      <div className="max-w-xl mx-auto surface-card rounded-3xl p-6 space-y-4">
+        <h1 className="font-display text-xl font-semibold text-[#ECF2F6]">
           Acceso restringido
         </h1>
-        <p className="text-sm text-[#9AA7B2] leading-relaxed">
+        <p className="text-sm text-[#95A5B5] leading-relaxed">
           Este panel solo está habilitado para la cuenta administradora ({ADMIN_EMAIL}).
         </p>
         <button
           type="button"
           onClick={onBack}
-          className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#6B9E88] text-[#14191F] font-medium text-sm cursor-pointer"
+          className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#4EA89E] text-[#11161D] font-semibold text-sm cursor-pointer"
         >
           Volver al inicio
         </button>
@@ -163,17 +163,17 @@ export function AdminPanel({
           <button
             type="button"
             onClick={onBack}
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#1E2630] border border-[#2A3441] text-[#E6ECEF] hover:border-[#6B9E88]/60 transition-colors inline-flex items-center justify-center cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-2xl surface-card text-[#ECF2F6] hover:border-[#4EA89E]/60 transition-colors inline-flex items-center justify-center cursor-pointer"
             aria-label="Volver al inicio"
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </button>
           <div>
-            <div className="flex items-center gap-2 text-xs text-[#C89D66] font-medium">
+            <div className="flex items-center gap-2 text-xs text-[#D4A36A] font-medium">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
               <span>Administrador · {ADMIN_EMAIL}</span>
             </div>
-            <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#E6ECEF]">
+            <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#ECF2F6]">
               Panel de Administrador
             </h1>
           </div>
@@ -183,23 +183,23 @@ export function AdminPanel({
           type="button"
           onClick={() => void loadUsers()}
           disabled={loading}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E2630] border border-[#2A3441] text-xs font-medium text-[#E6ECEF] hover:border-[#6B9E88]/60 transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+          className="min-h-[44px] px-4 py-2 rounded-2xl surface-card text-xs font-medium text-[#ECF2F6] hover:border-[#4EA89E]/60 transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
         >
-          <RefreshCw className={`w-4 h-4 text-[#6B9E88] ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw className={`w-4 h-4 text-[#4EA89E] ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span>Actualizar lista</span>
         </button>
       </div>
 
       {/* Summary & Search */}
-      <section className="rounded-3xl bg-[#1E2630] border border-[#2A3441] p-5 sm:p-6 space-y-5">
+      <section className="surface-card rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4 text-sm text-[#9AA7B2] tabular-nums">
+          <div className="flex items-center gap-4 text-sm text-[#95A5B5] tabular-nums">
             <span>
-              <strong className="text-[#E6ECEF] font-semibold">{users.length}</strong> usuarios
+              <strong className="text-[#ECF2F6] font-semibold">{users.length}</strong> usuarios
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              <strong className="text-[#C89D66] font-semibold">{plusCount}</strong> en Plan Plus
+              <strong className="text-[#D4A36A] font-semibold">{plusCount}</strong> en Plan Plus
             </span>
             <span aria-hidden="true">·</span>
             <span>{demoMode ? 'Modo demo local' : 'Firestore en vivo'}</span>
@@ -207,7 +207,7 @@ export function AdminPanel({
 
           <div className="relative w-full sm:w-72">
             <Search
-              className="w-4 h-4 text-[#9AA7B2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[#95A5B5] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -216,28 +216,28 @@ export function AdminPanel({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar por correo o nombre"
               aria-label="Buscar usuarios"
-              className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#14191F] border border-[#2A3441] text-sm text-[#E6ECEF] placeholder:text-[#9AA7B2]/60 focus:outline-none focus:border-[#6B9E88]"
+              className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#11161D] border border-white/[0.1] text-sm text-[#ECF2F6] placeholder:text-[#95A5B5]/60 focus:outline-none focus:border-[#4EA89E]"
             />
           </div>
         </div>
 
         {error && (
-          <div className="rounded-2xl bg-[#14191F] border border-[#D97C7C]/50 p-4 text-xs text-[#E6ECEF]">
+          <div className="surface-inset rounded-2xl border-[#E58A8A]/40 p-4 text-xs text-[#ECF2F6]">
             {error}
           </div>
         )}
 
         {/* Users List */}
         {loading ? (
-          <div className="py-12 text-center text-sm text-[#9AA7B2]">
+          <div className="py-12 text-center text-sm text-[#95A5B5]">
             Cargando usuarios...
           </div>
         ) : filteredUsers.length === 0 ? (
-          <div className="py-12 text-center text-sm text-[#9AA7B2]">
+          <div className="py-12 text-center text-sm text-[#95A5B5]">
             No hay usuarios que coincidan con la búsqueda.
           </div>
         ) : (
-          <div className="divide-y divide-[#2A3441] border-t border-[#2A3441]">
+          <div className="divide-y divide-white/[0.08] border-t border-white/[0.08]">
             {filteredUsers.map((u) => {
               const isBusy = busyUid === u.uid;
               const isSelfAdmin =
@@ -250,31 +250,31 @@ export function AdminPanel({
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-sm sm:text-base text-[#E6ECEF] truncate">
+                      <span className="font-medium text-sm sm:text-base text-[#ECF2F6] truncate">
                         {u.displayName}
                       </span>
-                      <span className="text-xs text-[#9AA7B2]" aria-hidden="true">
+                      <span className="text-xs text-[#95A5B5]" aria-hidden="true">
                         ·
                       </span>
                       <span
                         className={`text-xs font-medium ${
-                          u.plan === 'plus' ? 'text-[#C89D66]' : 'text-[#9AA7B2]'
+                          u.plan === 'plus' ? 'text-[#D4A36A]' : 'text-[#95A5B5]'
                         }`}
                       >
                         {u.plan === 'plus' ? 'Plan Plus' : 'Plan Gratis'}
                       </span>
-                      <span className="text-xs text-[#9AA7B2]" aria-hidden="true">
+                      <span className="text-xs text-[#95A5B5]" aria-hidden="true">
                         ·
                       </span>
                       <span
                         className={`text-xs ${
-                          u.status === 'active' ? 'text-[#6B9E88]' : 'text-[#D97C7C]'
+                          u.status === 'active' ? 'text-[#4EA89E]' : 'text-[#E58A8A]'
                         }`}
                       >
                         {u.status === 'active' ? 'active' : 'suspended'}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-[#9AA7B2] truncate">{u.email}</p>
+                    <p className="text-xs sm:text-sm text-[#95A5B5] truncate">{u.email}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -282,10 +282,10 @@ export function AdminPanel({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleTogglePlan(u)}
-                      className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
                         u.plan === 'plus'
-                          ? 'bg-[#14191F] border border-[#2A3441] text-[#E6ECEF] hover:border-[#C89D66]/60'
-                          : 'bg-[#C89D66] text-[#14191F] hover:opacity-90'
+                          ? 'bg-[#11161D] border border-white/[0.1] text-[#ECF2F6] hover:border-[#D4A36A]/60'
+                          : 'bg-gradient-to-r from-[#D4A36A] to-[#C28D52] text-[#11161D] font-semibold hover:brightness-105'
                       }`}
                     >
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -300,7 +300,7 @@ export function AdminPanel({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleToggleStatus(u)}
-                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#14191F] border border-[#2A3441] text-xs font-medium text-[#9AA7B2] hover:text-[#E6ECEF] hover:border-[#6B9E88]/60 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#11161D] border border-white/[0.1] text-xs font-medium text-[#95A5B5] hover:text-[#ECF2F6] hover:border-[#4EA89E]/60 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                         >
                           {u.status === 'active' ? 'Suspender' : 'Reactivar'}
                         </button>
@@ -310,7 +310,7 @@ export function AdminPanel({
                           disabled={isBusy}
                           onClick={() => setConfirmDeleteUser(u)}
                           aria-label={`Eliminar usuario ${u.email}`}
-                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#14191F] border border-[#2A3441] text-xs font-medium text-[#D97C7C] hover:border-[#D97C7C]/60 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#11161D] border border-white/[0.1] text-xs font-medium text-[#E58A8A] hover:border-[#E58A8A]/60 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Eliminar</span>
@@ -326,27 +326,27 @@ export function AdminPanel({
       </section>
 
       {/* Security Rules Reference */}
-      <section className="rounded-3xl bg-[#1E2630] border border-[#2A3441] p-5 sm:p-6 space-y-3">
+      <section className="surface-card rounded-3xl p-5 sm:p-6 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#E6ECEF]">
+            <h2 className="font-display text-base font-semibold text-[#ECF2F6]">
               Reglas de seguridad recomendadas
             </h2>
-            <p className="text-xs text-[#9AA7B2]">
-              Desplegadas en <code className="text-[#E6ECEF]">firestore.rules</code> protegiendo acciones de admin para {ADMIN_EMAIL}.
+            <p className="text-xs text-[#95A5B5]">
+              Desplegadas en <code className="text-[#ECF2F6]">firestore.rules</code> protegiendo usuarios y registros de salud.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowRules((v) => !v)}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#14191F] border border-[#2A3441] text-xs font-medium text-[#6B9E88] hover:border-[#6B9E88]/60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#11161D] border border-white/[0.1] text-xs font-medium text-[#4EA89E] hover:border-[#4EA89E]/60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {showRules ? 'Ocultar reglas' : 'Ver reglas'}
           </button>
         </div>
 
         {showRules && (
-          <pre className="overflow-x-auto rounded-2xl bg-[#14191F] border border-[#2A3441] p-4 text-xs text-[#9AA7B2] leading-relaxed font-mono">
+          <pre className="overflow-x-auto surface-inset rounded-2xl p-4 text-xs text-[#95A5B5] leading-relaxed font-mono">
             {RECOMMENDED_FIRESTORE_RULES_SNIPPET}
           </pre>
         )}
@@ -358,23 +358,23 @@ export function AdminPanel({
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-delete-title"
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md rounded-3xl bg-[#1E2630] border border-[#2A3441] p-6 space-y-4">
+          <div className="w-full max-w-md surface-card rounded-3xl p-6 space-y-4">
             <h2
               id="confirm-delete-title"
-              className="font-display text-lg font-semibold text-[#E6ECEF]"
+              className="font-display text-lg font-semibold text-[#ECF2F6]"
             >
               ¿Eliminar este usuario?
             </h2>
-            <p className="text-sm text-[#9AA7B2] leading-relaxed">
-              Vas a borrar el registro de <strong className="text-[#E6ECEF]">{confirmDeleteUser.email}</strong> de la colección <code className="text-[#E6ECEF]">users</code>. Esta acción no se puede deshacer.
+            <p className="text-sm text-[#95A5B5] leading-relaxed">
+              Vas a borrar el registro de <strong className="text-[#ECF2F6]">{confirmDeleteUser.email}</strong> de la colección <code className="text-[#ECF2F6]">users</code>. Esta acción no se puede deshacer.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteUser(null)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#14191F] border border-[#2A3441] text-sm font-medium text-[#E6ECEF] cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#11161D] border border-white/[0.1] text-sm font-medium text-[#ECF2F6] cursor-pointer"
               >
                 Cancelar
               </button>
@@ -382,7 +382,7 @@ export function AdminPanel({
                 type="button"
                 disabled={busyUid === confirmDeleteUser.uid}
                 onClick={() => void handleConfirmDelete()}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#D97C7C] text-[#14191F] text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E58A8A] text-[#11161D] text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
                 {busyUid === confirmDeleteUser.uid ? 'Eliminando...' : 'Sí, eliminar'}
               </button>
