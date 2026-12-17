@@ -1,0 +1,6 @@
+{
+  "name": "Acá estoy",
+  "description": "Aplicación de bienestar, calma y reducción de estrés en español rioplatense con respiración guiada, tarjetas de calma, minijuegos antiestrés y gestión de cuentas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  html,
+  body {
+    background-color: #14191F;
+    color: #E6ECEF;
+    font-family: var(--font-body);
+    letter-spacing: 0.01em;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Compositor-only gentle animations */
+@keyframes heartbeat-soft {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.88;
+  }
+  12% {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+  24% {
+    transform: scale(1.02);
+    opacity: 0.92;
+  }
+  36% {
+    transform: scale(1.13);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(0.98);
+    opacity: 0.85;
+  }
+}
+
+@keyframes ripple-fade {
+  0% {
+    transform: scale(0.25);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes bubble-float {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.02);
+  }
+}
+
+.animate-heartbeat-soft {
+  animation: heartbeat-soft 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-ripple-fade {
+  animation: ripple-fade 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-bubble-float {
+  animation: bubble-float 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-heartbeat-soft,
+  .animate-ripple-fade,
+  .animate-bubble-float {
+    animation: none !important;
+    transition: opacity 200ms ease !important;
+  }
+}
+
+/* Safe area helper for Capacitor Android / mobile bottom bar */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
