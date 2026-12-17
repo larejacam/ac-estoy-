@@ -631,3 +631,33 @@ export function playMedicationReminderChime(masterVolume = 0.75): void {
     // ignore
   }
 }
+
+/**
+ * Hito de caminata: acorde sereno ascendente (Do5 -> Sol5) sin estridencias.
+ */
+export function playWalkMilestoneChime(masterVolume = 0.7): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const vol = Math.max(0.15, Math.min(1, masterVolume));
+  try {
+    const now = ctx.currentTime;
+    const tone = (offset: number, freq: number, dur: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.linearRampToValueAtTime(0.18 * vol, now + offset + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.03);
+    };
+    tone(0, 523.25, 0.45);
+    tone(0.18, 659.25, 0.5);
+    tone(0.36, 783.99, 0.75);
+  } catch {
+    // ignore
+  }
+}

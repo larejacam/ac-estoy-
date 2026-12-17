@@ -241,6 +241,79 @@
         }
       },
       "required": ["id", "uid", "text", "createdAt"]
+    },
+    "WalkLog": {
+      "title": "WalkLog",
+      "description": "Registro de caminata diaria con distancia, duración, ritmo y Puntos Cardio semanales OMS.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "cardioPoints": {
+          "type": "number"
+        },
+        "avgSpeedKmh": {
+          "type": "number"
+        },
+        "calmMinutes": {
+          "type": "number"
+        },
+        "briskMinutes": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["gps", "manual"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "dateKey",
+        "distanceKm",
+        "durationSeconds",
+        "cardioPoints",
+        "avgSpeedKmh",
+        "calmMinutes",
+        "briskMinutes",
+        "source",
+        "recordedAt",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -273,6 +346,12 @@
         "$ref": "#/entities/CalmNote"
       },
       "description": "Notas de calma propias guardadas por el usuario."
+    },
+    "/users/{userId}/walkLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/WalkLog"
+      },
+      "description": "Registros diarios privados de caminatas y Puntos Cardio semanales."
     }
   }
 }

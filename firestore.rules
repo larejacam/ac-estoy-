@@ -156,6 +156,44 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidWalkLog(data, userId, logId) {
+      return data.keys().hasAll(['id', 'uid', 'dateKey', 'distanceKm', 'durationSeconds', 'cardioPoints', 'avgSpeedKmh', 'calmMinutes', 'briskMinutes', 'source', 'recordedAt', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'dateKey', 'distanceKm', 'durationSeconds', 'cardioPoints', 'avgSpeedKmh', 'calmMinutes', 'briskMinutes', 'source', 'note', 'recordedAt', 'createdAt'])
+        && data.id is string
+        && data.id == logId
+        && isValidId(data.id)
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.dateKey is string
+        && data.dateKey.size() == 10
+        && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.distanceKm is number
+        && data.distanceKm >= 0
+        && data.distanceKm <= 200
+        && data.durationSeconds is number
+        && data.durationSeconds >= 1
+        && data.durationSeconds <= 43200
+        && data.cardioPoints is number
+        && data.cardioPoints >= 0
+        && data.cardioPoints <= 1500
+        && data.avgSpeedKmh is number
+        && data.avgSpeedKmh >= 0
+        && data.avgSpeedKmh <= 35
+        && data.calmMinutes is number
+        && data.calmMinutes >= 0
+        && data.calmMinutes <= 720
+        && data.briskMinutes is number
+        && data.briskMinutes >= 0
+        && data.briskMinutes <= 720
+        && data.source in ['gps', 'manual']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+        && data.recordedAt is string
+        && data.recordedAt.size() >= 10
+        && data.recordedAt.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
@@ -296,6 +334,28 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId)
           && isValidId(noteId)
+          && isOwner(userId);
+      }
+
+      // Registros privados de caminata diaria y Puntos Cardio
+      match /walkLogs/{logId} {
+        allow get: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.uid == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidWalkLog(incoming(), userId, logId)
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow delete: if isValidId(userId)
+          && isValidId(logId)
           && isOwner(userId);
       }
     }

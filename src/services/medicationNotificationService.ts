@@ -153,6 +153,7 @@ export function subscribeNativeMedicationTap(
   let cleanup: (() => Promise<void>) | null = null;
   void plugin
     .addListener('localNotificationActionPerformed', (event) => {
+      if (event.notification?.extra?.action === 'open_walk') return;
       const targetDate = event.notification?.extra?.dateKey || getTodayDateKey();
       onOpenCalendarToday(targetDate);
     })

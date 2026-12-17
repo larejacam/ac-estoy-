@@ -1,6 +1,6 @@
 export type UserPlan = 'free' | 'plus';
 export type UserStatus = 'active' | 'suspended';
-export type ActiveView = 'home' | 'games' | 'breathe' | 'tracker' | 'plus' | 'account' | 'admin';
+export type ActiveView = 'home' | 'walk' | 'games' | 'breathe' | 'tracker' | 'plus' | 'account' | 'admin';
 export type CalmDeckId = 'esencial' | 'noche' | 'panico' | 'anclaje';
 export type BreathAmbienceKind = 'wind' | 'rain' | 'water';
 export type BreathRhythmId = 'calm' | 'long_sigh';
@@ -103,6 +103,49 @@ export interface CalmNote {
   createdAt: string;
   synced?: boolean;
 }
+
+export type WalkSourceKind = 'gps' | 'manual';
+
+export interface WalkLog {
+  id: string;
+  uid: string;
+  dateKey: string; // YYYY-MM-DD
+  distanceKm: number;
+  durationSeconds: number;
+  cardioPoints: number;
+  avgSpeedKmh: number;
+  calmMinutes: number;
+  briskMinutes: number;
+  source: WalkSourceKind;
+  note?: string;
+  recordedAt: string;
+  createdAt?: string;
+  synced?: boolean;
+}
+
+export interface WalkDayProgress {
+  dateKey: string;
+  label: string;
+  cardioPoints: number;
+  distanceKm: number;
+  minutes: number;
+  isToday: boolean;
+}
+
+export interface WeeklyWalkSummary {
+  weekStartKey: string;
+  weekEndKey: string;
+  totalCardioPoints: number;
+  totalDistanceKm: number;
+  totalMinutes: number;
+  todayCardioPoints: number;
+  todayDistanceKm: number;
+  todayMinutes: number;
+  activeDaysCount: number;
+  days: WalkDayProgress[];
+}
+
+export type WalkMilestoneKind = 'daily_points' | 'weekly_cardio_150' | 'weekly_km_25';
 
 export interface AuthErrorDetail {
   code?: string;

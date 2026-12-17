@@ -3,6 +3,7 @@ import {
   Activity,
   ChevronRight,
   Droplets,
+  Footprints,
   HandHeart,
   Home,
   Pill,
@@ -16,14 +17,26 @@ import { AdminPanel } from './components/AdminPanel';
 import { AntiStressGames } from './components/AntiStressGames';
 import { BreathingCircle } from './components/BreathingCircle';
 import { CalmCardDeck } from './components/CalmCardDeck';
+import { DailyWalkView } from './components/DailyWalkView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HealthTrackerView } from './components/HealthTrackerView';
 import { MedicationReminderBanner } from './components/MedicationReminderBanner';
 import { PersonalCalmNotes } from './components/PersonalCalmNotes';
 import { PlanPlusView } from './components/PlanPlusView';
-import { ADMIN_EMAIL, APP_NAME } from './config/constants';
+import {
+  ADMIN_EMAIL,
+  APP_ICON_URL,
+  APP_NAME,
+  WHO_WEEKLY_CARDIO_POINTS_GOAL,
+} from './config/constants';
 import { auth } from './config/firebase';
 import { getLocalHealthLogs, loadHealthLogs } from './services/healthLogService';
+import {
+  computeWeeklyWalkSummary,
+  getLocalWalkLogs,
+  loadWalkLogs,
+} from './services/walkLogService';
+import { subscribeNativeWalkNotificationTap } from './services/walkNotificationService';
 import {
   createTestMedicationAlert,
   findDueMedicationAlert,
@@ -65,6 +78,7 @@ import type {
   MedicationReminderAlert,
   MedicationSchedule,
   TrackerTab,
+  WalkLog,
 } from './types/app';
 import { playMedicationReminderChime } from './utils/calmAudio';
 import { getTimeOfDayGreeting } from './utils/timeGreeting';
@@ -90,6 +104,7 @@ function MainApp() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<AuthErrorDetail | null>(null);
   const [recentLogs, setRecentLogs] = useState<HealthLog[]>([]);
+  const [walkLogs, setWalkLogs] = useState<WalkLog[]>([]);
   const [trackerTab, setTrackerTab] = useState<TrackerTab>('meds');
   const [selectedMedDateKey, setSelectedMedDateKey] = useState<string>(() =>
     getTodayDateKey()
@@ -124,6 +139,13 @@ function MainApp() {
       })
       .catch(() => {
         if (active) setRecentLogs(getLocalHealthLogs(user?.uid));
+      });
+    void loadWalkLogs(user?.uid, demoMode)
+      .then((walks) => {
+        if (active) setWalkLogs(walks);
+      })
+      .catch(() => {
+        if (active) setWalkLogs(getLocalWalkLogs(user?.uid));
       });
     return () => {
       active = false;
@@ -169,9 +191,16 @@ function MainApp() {
   }, [authReady, schedules]);
 
   useEffect(() => {
-    return subscribeNativeMedicationTap((dateKey) => {
+    const unsubMed = subscribeNativeMedicationTap((dateKey) => {
       openMedicationCalendarOnDate(dateKey);
     });
+    const unsubWalk = subscribeNativeWalkNotificationTap(() => {
+      setView('walk');
+    });
+    return () => {
+      unsubMed();
+      unsubWalk();
+    };
   }, [openMedicationCalendarOnDate]);
 
   // Revisión periódica cada 20s para disparar recordatorios cálidos a la hora justa
@@ -383,6 +412,7 @@ function MainApp() {
     medLogs.some((l) => l.id === d.logId && l.status === 'taken')
   ).length;
   const todayTotalCount = todayScheduledDoses.length;
+  const weeklyWalkSummary = computeWeeklyWalkSummary(walkLogs);
 
   // Full-screen "Solo respirar" mode
   if (view === 'breathe') {
@@ -404,19 +434,25 @@ function MainApp() {
       {/* Top Bar con margen superior seguro para barra de estado/notch Android */}
       <header className="sticky top-0 z-30 bg-[#11161D]/92 backdrop-blur-lg border-b border-[#2A3441]">
         <div className="max-w-6xl mx-auto pt-safe-header pb-3 px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8">
-          {/* Zone 1: Brand Wordmark */}
+          {/* Zone 1: Brand Icon + Wordmark */}
           <button
             type="button"
             onClick={() => setView('home')}
-            className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#ECF2F6] whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#ECF2F6] inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {APP_NAME}
+            <img
+              src={APP_ICON_URL}
+              alt="Acá estoy"
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded-xl object-cover border border-white/[0.12] shrink-0"
+            />
+            <span>{APP_NAME}</span>
           </button>
 
           {/* Zone 2: Desktop concise navigation links */}
           <nav
             aria-label="Navegación principal"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-[#95A5B5]"
+            className="hidden md:flex items-center gap-5 text-sm font-medium text-[#95A5B5]"
           >
             <button
               type="button"
@@ -426,6 +462,15 @@ function MainApp() {
               }`}
             >
               Inicio
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('walk')}
+              className={`hover:text-[#ECF2F6] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                view === 'walk' ? 'text-[#ECF2F6] underline underline-offset-8 decoration-[#6B9E88]' : ''
+              }`}
+            >
+              Caminar
             </button>
             <button
               type="button"
@@ -600,7 +645,7 @@ function MainApp() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <button
                       type="button"
                       onClick={() => openMedicationCalendarOnDate(todayKey)}
@@ -702,12 +747,55 @@ function MainApp() {
                         </div>
                       )}
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setView('walk')}
+                      className="surface-inset rounded-2xl p-4 flex items-center justify-between gap-3 text-left hover:border-[#6B9E88]/60 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#19222D] border border-white/[0.08] flex items-center justify-center shrink-0">
+                          <Footprints className="w-5 h-5 text-[#6B9E88]" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-xs text-[#95A5B5] block">Caminata semanal</span>
+                          {weeklyWalkSummary.totalCardioPoints > 0 ||
+                          weeklyWalkSummary.totalDistanceKm > 0 ? (
+                            <span className="font-display text-base font-semibold text-[#ECF2F6] tabular-nums block">
+                              {weeklyWalkSummary.totalCardioPoints} / {WHO_WEEKLY_CARDIO_POINTS_GOAL} pts
+                            </span>
+                          ) : (
+                            <span className="text-sm text-[#ECF2F6]/85 truncate block">
+                              Salir a caminar
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {weeklyWalkSummary.totalDistanceKm > 0 && (
+                        <div className="text-right text-xs text-[#95A5B5] shrink-0">
+                          <span className="block text-[#6B9E88] tabular-nums">
+                            {weeklyWalkSummary.totalDistanceKm.toFixed(1)} km
+                          </span>
+                          <span>semana</span>
+                        </div>
+                      )}
+                    </button>
                   </div>
                 </section>
 
                 {/* Notas de calma propias */}
                 <PersonalCalmNotes user={user} demoMode={demoMode} />
               </div>
+            )}
+
+            {view === 'walk' && (
+              <DailyWalkView
+                user={user}
+                demoMode={demoMode}
+                initialLogs={walkLogs}
+                onLogsChanged={setWalkLogs}
+                onBack={() => setView('home')}
+              />
             )}
 
             {view === 'games' && (
@@ -796,7 +884,7 @@ function MainApp() {
         aria-label="Navegación inferior"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#11161D]/95 backdrop-blur-lg border-t border-[#2A3441] pb-safe"
       >
-        <div className="grid grid-cols-4 items-center h-14">
+        <div className="grid grid-cols-5 items-center h-14">
           <button
             type="button"
             onClick={() => setView('home')}
@@ -805,7 +893,18 @@ function MainApp() {
             }`}
           >
             <Home className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] font-medium leading-none">Inicio</span>
+            <span className="text-[10px] font-medium leading-none">Inicio</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setView('walk')}
+            className={`h-full flex flex-col items-center justify-center gap-1 cursor-pointer ${
+              view === 'walk' ? 'text-[#6B9E88]' : 'text-[#95A5B5]'
+            }`}
+          >
+            <Footprints className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-none">Caminar</span>
           </button>
 
           <button
@@ -816,7 +915,7 @@ function MainApp() {
             }`}
           >
             <Sparkles className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] font-medium leading-none">Calma</span>
+            <span className="text-[10px] font-medium leading-none">Calma</span>
           </button>
 
           <button
@@ -827,7 +926,7 @@ function MainApp() {
             }`}
           >
             <Pill className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] font-medium leading-none">Pastillas</span>
+            <span className="text-[10px] font-medium leading-none">Pastillas</span>
           </button>
 
           <button
@@ -840,7 +939,7 @@ function MainApp() {
             }`}
           >
             <User className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] font-medium leading-none">Cuenta</span>
+            <span className="text-[10px] font-medium leading-none">Cuenta</span>
           </button>
         </div>
       </nav>
