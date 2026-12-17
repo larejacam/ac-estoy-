@@ -2,7 +2,6 @@
   "appId": "com.acaestoy.app",
   "appName": "Acá estoy",
   "webDir": "dist",
-  "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https"
   },

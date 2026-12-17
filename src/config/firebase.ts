@@ -1,15 +1,31 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
-import appletConfig from '../../firebase-applet-config.json';
+
+type AppletFirebaseConfig = {
+  apiKey?: string;
+  authDomain?: string;
+  projectId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId?: string;
+  firestoreDatabaseId?: string;
+};
+
+const configModules = import.meta.glob<{ default: AppletFirebaseConfig }>(
+  '../../firebase-applet-config.json',
+  { eager: true }
+);
+const appletConfig: AppletFirebaseConfig =
+  Object.values(configModules)[0]?.default ?? {};
 
 /**
  * ============================================================================
  * CONFIGURACIÓN DE FIREBASE ("Acá estoy")
  * ============================================================================
- * Por defecto lee automáticamente `firebase-applet-config.json`.
+ * Por defecto lee automáticamente `firebase-applet-config.json` si existe.
  * Si exportás este proyecto a otro repo de GitHub o Capacitor, podés:
- *  1) Reemplazar los valores de `firebase-applet-config.json`, o
+ *  1) Pegar tus valores en `firebase-applet-config.json`, o
  *  2) Definir variables `VITE_FIREBASE_*` en `.env`, o
  *  3) Activar el "Modo Demo Local" desde la pestaña Cuenta si todavía no
  *     pegaste credenciales reales.
@@ -25,13 +41,13 @@ const envConfig = {
 };
 
 export const firebaseConfig = {
-  apiKey: envConfig.apiKey || appletConfig.apiKey,
-  authDomain: envConfig.authDomain || appletConfig.authDomain,
-  projectId: envConfig.projectId || appletConfig.projectId,
-  storageBucket: envConfig.storageBucket || appletConfig.storageBucket,
-  messagingSenderId: envConfig.messagingSenderId || appletConfig.messagingSenderId,
-  appId: envConfig.appId || appletConfig.appId,
-  firestoreDatabaseId: envConfig.firestoreDatabaseId || appletConfig.firestoreDatabaseId,
+  apiKey: envConfig.apiKey || appletConfig.apiKey || '',
+  authDomain: envConfig.authDomain || appletConfig.authDomain || '',
+  projectId: envConfig.projectId || appletConfig.projectId || '',
+  storageBucket: envConfig.storageBucket || appletConfig.storageBucket || '',
+  messagingSenderId: envConfig.messagingSenderId || appletConfig.messagingSenderId || '',
+  appId: envConfig.appId || appletConfig.appId || '',
+  firestoreDatabaseId: envConfig.firestoreDatabaseId || appletConfig.firestoreDatabaseId || '',
 };
 
 export const hasValidFirebaseConfig = Boolean(
